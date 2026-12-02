@@ -119,15 +119,25 @@ class NewPipeRepository {
         )
     }
 
-    private val collectionCache = ConcurrentHashMap<String, List<Track>>()
+    private data class CachedCollection(
+        val dayOfYear: Int,
+        val tracks: List<Track>
+    )
+
+    private val collectionCache = ConcurrentHashMap<String, CachedCollection>()
     private val albumCache = ConcurrentHashMap<String, List<Track>>()
-    private val artistRadioCache = ConcurrentHashMap<String, List<Track>>()
+    private val artistRadioCache = ConcurrentHashMap<String, CachedCollection>()
     private val rotationCounter = AtomicInteger(0)
+
+    private fun currentDayOfYear(): Int {
+        val cal = Calendar.getInstance()
+        return cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+    }
 
     private fun dailySeedIndex(seedCount: Int, extraOffset: Int = 0): Int {
         if (seedCount <= 1) return 0
-        val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-        return ((dayOfYear + extraOffset) % seedCount + seedCount) % seedCount
+        val dayKey = currentDayOfYear()
+        return ((dayKey + extraOffset) % seedCount + seedCount) % seedCount
     }
 
     suspend fun searchSongs(
@@ -321,10 +331,13 @@ class NewPipeRepository {
         forceRefresh: Boolean = false,
         targetCount: Int = 40
     ): List<Track> = withContext(Dispatchers.IO) {
-        if (!forceRefresh) {
+        val todayKey = currentDayOfYear()
+        if (forceRefresh) {
+            collectionCache.remove(mood.id)
+        } else {
             collectionCache[mood.id]?.let { cached ->
-                if (cached.size >= 15) {
-                    return@withContext smartWeightedShuffle(cached, mood.isOldClassic)
+                if (cached.dayOfYear == todayKey && cached.tracks.size >= 15) {
+                    return@withContext smartWeightedShuffle(cached.tracks, mood.isOldClassic)
                 }
             }
         }
@@ -337,17 +350,31 @@ class NewPipeRepository {
 
         val rawTracks = mutableListOf<Track>()
 
-        // Step 1: Extract real curated YouTube playlists via PlaylistInfo.getInfo
-        val playlistUrls = findMatchingPlaylistUrls(
-            query = "$primarySeed playlist",
-            preferMusicAlbums = false,
-            maxPlaylists = 3
+        // Step 1: Extract real curated YouTube playlists via PlaylistInfo.getInfo from rotated seeds
+        val playlistUrls = mutableListOf<String>()
+        playlistUrls.addAll(
+            findMatchingPlaylistUrls(
+                query = "$primarySeed playlist",
+                preferMusicAlbums = false,
+                maxPlaylists = 3
+            )
         )
-        val rotatedPlaylistUrls = if (playlistUrls.size > 1) {
-            val shift = rotation % playlistUrls.size
-            playlistUrls.drop(shift) + playlistUrls.take(shift)
+        if (secondarySeed != primarySeed && playlistUrls.size < 3) {
+            playlistUrls.addAll(
+                findMatchingPlaylistUrls(
+                    query = "$secondarySeed playlist",
+                    preferMusicAlbums = false,
+                    maxPlaylists = 2
+                )
+            )
+        }
+
+        val distinctPlaylists = playlistUrls.distinct()
+        val rotatedPlaylistUrls = if (distinctPlaylists.size > 1) {
+            val shift = (todayKey + rotation) % distinctPlaylists.size
+            distinctPlaylists.drop(shift) + distinctPlaylists.take(shift)
         } else {
-            playlistUrls
+            distinctPlaylists
         }
 
         for (plUrl in rotatedPlaylistUrls.take(2)) {
@@ -357,29 +384,29 @@ class NewPipeRepository {
                     playlistUrl = plUrl,
                     albumTag = mood.title,
                     strictOriginalOldies = mood.isOldClassic,
-                    maxTracks = 32
+                    maxTracks = 26
                 )
             )
         }
 
-        // Step 2: Combine with primary & secondary rotated searches for rich variety (30–50 songs)
-        if (rawTracks.size < targetCount) {
+        // Step 2: Combine with primary & secondary rotated searches so every day & refresh feels genuinely fresh
+        if (rawTracks.size < targetCount || forceRefresh) {
             rawTracks.addAll(
                 searchSongs(
                     query = primarySeed,
                     albumTag = mood.title,
-                    limit = 25,
+                    limit = 22,
                     strictOriginalOldies = mood.isOldClassic
                 )
             )
         }
 
-        if (rawTracks.size < targetCount && secondarySeed != primarySeed) {
+        if ((rawTracks.size < targetCount || forceRefresh) && secondarySeed != primarySeed) {
             rawTracks.addAll(
                 searchSongs(
                     query = secondarySeed,
                     albumTag = mood.title,
-                    limit = 25,
+                    limit = 22,
                     strictOriginalOldies = mood.isOldClassic
                 )
             )
@@ -388,7 +415,7 @@ class NewPipeRepository {
         val unique = deduplicateTracks(rawTracks).take(50)
         val rotated = smartWeightedShuffle(unique, mood.isOldClassic)
         if (rotated.isNotEmpty()) {
-            collectionCache[mood.id] = rotated
+            collectionCache[mood.id] = CachedCollection(dayOfYear = todayKey, tracks = rotated)
         }
         rotated
     }
@@ -401,10 +428,13 @@ class NewPipeRepository {
         artist: ArtistRadio,
         forceRefresh: Boolean = false
     ): List<Track> = withContext(Dispatchers.IO) {
-        if (!forceRefresh) {
+        val todayKey = currentDayOfYear()
+        if (forceRefresh) {
+            artistRadioCache.remove(artist.id)
+        } else {
             artistRadioCache[artist.id]?.let { cached ->
-                if (cached.size >= 20) {
-                    return@withContext smartWeightedShuffle(cached, artist.isClassicLegend)
+                if (cached.dayOfYear == todayKey && cached.tracks.size >= 20) {
+                    return@withContext smartWeightedShuffle(cached.tracks, artist.isClassicLegend)
                 }
             }
         }
@@ -423,35 +453,42 @@ class NewPipeRepository {
             preferMusicAlbums = false,
             maxPlaylists = 3
         )
-        for (plUrl in playlistUrls.take(2)) {
+        val rotatedPlaylistUrls = if (playlistUrls.size > 1) {
+            val shift = (todayKey + rotation) % playlistUrls.size
+            playlistUrls.drop(shift) + playlistUrls.take(shift)
+        } else {
+            playlistUrls
+        }
+
+        for (plUrl in rotatedPlaylistUrls.take(2)) {
             if (rawTracks.size >= 45) break
             rawTracks.addAll(
                 extractTracksFromPlaylistUrl(
                     playlistUrl = plUrl,
                     albumTag = "${artist.name} Radio",
                     strictOriginalOldies = artist.isClassicLegend,
-                    maxTracks = 30
+                    maxTracks = 28
                 )
             )
         }
 
         // 2. Supplement with rotated artist searches to reach 40 handpicked songs
-        if (rawTracks.size < 40) {
+        if (rawTracks.size < 40 || forceRefresh) {
             rawTracks.addAll(
                 searchSongs(
                     query = primarySeed,
                     albumTag = "${artist.name} Radio",
-                    limit = 25,
+                    limit = 22,
                     strictOriginalOldies = artist.isClassicLegend
                 )
             )
         }
-        if (rawTracks.size < 40 && secondarySeed != primarySeed) {
+        if ((rawTracks.size < 40 || forceRefresh) && secondarySeed != primarySeed) {
             rawTracks.addAll(
                 searchSongs(
                     query = secondarySeed,
                     albumTag = "${artist.name} Radio",
-                    limit = 25,
+                    limit = 22,
                     strictOriginalOldies = artist.isClassicLegend
                 )
             )
@@ -460,7 +497,7 @@ class NewPipeRepository {
         val unique = deduplicateTracks(rawTracks).take(40)
         val rotated = smartWeightedShuffle(unique, artist.isClassicLegend)
         if (rotated.isNotEmpty()) {
-            artistRadioCache[artist.id] = rotated
+            artistRadioCache[artist.id] = CachedCollection(dayOfYear = todayKey, tracks = rotated)
         }
         rotated
     }

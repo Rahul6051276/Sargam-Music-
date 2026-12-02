@@ -46,6 +46,8 @@ class PlaybackController(
 ) {
     companion object {
         private const val TAG = "PlaybackController"
+        private const val MAX_MID_TRACK_RETRIES = 2
+        private const val BUFFERING_WATCHDOG_TIMEOUT_MS = 12_000L
     }
 
     private val appContext = context.applicationContext
@@ -57,6 +59,10 @@ class PlaybackController(
     private var resolveJob: Job? = null
     private var positionTickerJob: Job? = null
     private var autoPlayJob: Job? = null
+    private var bufferingWatchdogJob: Job? = null
+
+    private var currentTrackRetryCount = 0
+    private var lastKnownPositionMs = 0L
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -65,6 +71,8 @@ class PlaybackController(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _uiState.update { it.copy(isPlaying = isPlaying) }
             if (isPlaying) {
+                currentTrackRetryCount = 0
+                bufferingWatchdogJob?.cancel()
                 startPositionTicker()
             } else {
                 positionTickerJob?.cancel()
@@ -80,6 +88,13 @@ class PlaybackController(
                     durationMs = controllerDuration ?: state.durationMs
                 )
             }
+
+            if (buffering && mediaController?.playWhenReady == true && !_uiState.value.isPlayingOfflineFile) {
+                startBufferingWatchdog()
+            } else {
+                bufferingWatchdogJob?.cancel()
+            }
+
             if (playbackState == Player.STATE_ENDED) {
                 handleTrackCompleted()
             }
@@ -87,6 +102,7 @@ class PlaybackController(
 
         @OptIn(UnstableApi::class)
         override fun onPlayerError(error: PlaybackException) {
+            bufferingWatchdogJob?.cancel()
             val cause = error.cause
             val detail = when (cause) {
                 is HttpDataSource.InvalidResponseCodeException ->
@@ -98,6 +114,28 @@ class PlaybackController(
             }
             val fullMessage = "ExoPlayer error (${error.errorCodeName}): $detail"
             Log.e(TAG, fullMessage, error)
+
+            // Automatic seamless recovery if YouTube stream dropped or expired mid-song
+            val activeState = _uiState.value
+            val resumePos = (mediaController?.currentPosition?.takeIf { it > 0L } ?: lastKnownPositionMs)
+                .coerceAtLeast(0L)
+            if (!activeState.isPlayingOfflineFile &&
+                activeState.currentIndex in activeState.queue.indices &&
+                currentTrackRetryCount < MAX_MID_TRACK_RETRIES
+            ) {
+                currentTrackRetryCount++
+                Log.w(
+                    TAG,
+                    "Auto-recovering mid-track stream (attempt $currentTrackRetryCount/$MAX_MID_TRACK_RETRIES) at ${resumePos}ms"
+                )
+                prepareAndPlayIndex(
+                    index = activeState.currentIndex,
+                    startPositionMs = resumePos,
+                    isRecoveryRetry = true
+                )
+                return
+            }
+
             _uiState.update {
                 it.copy(
                     isPlaying = false,
@@ -204,6 +242,7 @@ class PlaybackController(
         val controller = mediaController
         if (controller != null && controller.currentPosition > 3500L) {
             controller.seekTo(0L)
+            lastKnownPositionMs = 0L
             _uiState.update { it.copy(positionMs = 0L) }
             return
         }
@@ -228,6 +267,7 @@ class PlaybackController(
 
     fun seekTo(positionMs: Long) {
         val clamped = positionMs.coerceAtLeast(0L)
+        lastKnownPositionMs = clamped
         mediaController?.seekTo(clamped)
         _uiState.update { it.copy(positionMs = clamped) }
     }
@@ -259,13 +299,43 @@ class PlaybackController(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    private fun startBufferingWatchdog() {
+        bufferingWatchdogJob?.cancel()
+        bufferingWatchdogJob = scope.launch {
+            delay(BUFFERING_WATCHDOG_TIMEOUT_MS)
+            val controller = mediaController ?: return@launch
+            val state = _uiState.value
+            if (controller.playbackState == Player.STATE_BUFFERING &&
+                controller.playWhenReady &&
+                !state.isPlayingOfflineFile &&
+                state.currentIndex in state.queue.indices &&
+                currentTrackRetryCount < MAX_MID_TRACK_RETRIES
+            ) {
+                currentTrackRetryCount++
+                val resumePos = (controller.currentPosition.takeIf { it > 0L } ?: lastKnownPositionMs)
+                    .coerceAtLeast(0L)
+                Log.w(
+                    TAG,
+                    "Buffering watchdog triggered after ${BUFFERING_WATCHDOG_TIMEOUT_MS}ms; refreshing stream at ${resumePos}ms"
+                )
+                prepareAndPlayIndex(
+                    index = state.currentIndex,
+                    startPositionMs = resumePos,
+                    isRecoveryRetry = true
+                )
+            }
+        }
+    }
+
     private fun handleTrackCompleted() {
+        bufferingWatchdogJob?.cancel()
         val state = _uiState.value
         val queue = state.queue
         if (queue.isEmpty()) return
 
         when (state.repeatMode) {
             RepeatModeState.ONE -> {
+                lastKnownPositionMs = 0L
                 mediaController?.seekTo(0L)
                 mediaController?.play()
             }
@@ -278,7 +348,6 @@ class PlaybackController(
                 } else if (state.currentIndex + 1 < queue.size) {
                     prepareAndPlayIndex(state.currentIndex + 1)
                 } else if (state.autoPlayEnabled && state.currentTrack != null) {
-                    // Infinite Auto-Play Radio: fetch related tracks matching the era/mood and continue seamlessly
                     fetchAndAppendAutoPlay(state.currentTrack, playImmediatelyAfterAppend = true)
                 } else {
                     _uiState.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
@@ -292,7 +361,6 @@ class PlaybackController(
         val track = state.currentTrack ?: return
         if (!state.autoPlayEnabled || state.isFetchingAutoPlay) return
         val remainingTracks = state.queue.lastIndex - state.currentIndex
-        // Proactively extend the queue when 2 or fewer tracks remain so transitions stay gapless
         if (remainingTracks <= 2) {
             fetchAndAppendAutoPlay(track, playImmediatelyAfterAppend = false)
         }
@@ -343,11 +411,21 @@ class PlaybackController(
         }
     }
 
-    private fun prepareAndPlayIndex(index: Int) {
+    private fun prepareAndPlayIndex(
+        index: Int,
+        startPositionMs: Long = 0L,
+        isRecoveryRetry: Boolean = false
+    ) {
         val queue = _uiState.value.queue
         if (index !in queue.indices) return
         val track = queue[index]
 
+        if (!isRecoveryRetry) {
+            currentTrackRetryCount = 0
+            lastKnownPositionMs = startPositionMs
+        }
+
+        bufferingWatchdogJob?.cancel()
         resolveJob?.cancel()
         resolveJob = scope.launch {
             _uiState.update {
@@ -356,7 +434,7 @@ class PlaybackController(
                     currentTrack = track,
                     isResolvingStream = true,
                     isBuffering = true,
-                    positionMs = 0L,
+                    positionMs = startPositionMs,
                     durationMs = track.durationSeconds * 1000L,
                     errorMessage = null
                 )
@@ -393,6 +471,7 @@ class PlaybackController(
 
                 val mediaItemBuilder = MediaItem.Builder()
                     .setMediaId(track.videoId)
+                    .setCustomCacheKey("audio_${track.videoId}")
                     .setUri(mediaUri)
                     .setMediaMetadata(metadataBuilder.build())
 
@@ -400,7 +479,11 @@ class PlaybackController(
                     mediaItemBuilder.setMimeType(mimeType)
                 }
 
-                controller.setMediaItem(mediaItemBuilder.build())
+                if (startPositionMs > 0L) {
+                    controller.setMediaItem(mediaItemBuilder.build(), startPositionMs)
+                } else {
+                    controller.setMediaItem(mediaItemBuilder.build())
+                }
                 controller.prepare()
                 controller.play()
 
@@ -412,7 +495,6 @@ class PlaybackController(
                     )
                 }
 
-                // Proactively extend queue with Infinite Auto-Play Radio when near the end
                 if (!isOffline) {
                     maybePrefetchAutoPlay()
                 }
@@ -470,10 +552,12 @@ class PlaybackController(
 
     private fun syncControllerState() {
         val controller = mediaController ?: return
+        val pos = controller.currentPosition.coerceAtLeast(0L)
+        lastKnownPositionMs = pos
         _uiState.update {
             it.copy(
                 isPlaying = controller.isPlaying,
-                positionMs = controller.currentPosition.coerceAtLeast(0L),
+                positionMs = pos,
                 durationMs = controller.duration.takeIf { d -> d > 0L } ?: it.durationMs
             )
         }
@@ -489,6 +573,7 @@ class PlaybackController(
                 val controller = mediaController
                 if (controller != null) {
                     val pos = controller.currentPosition.coerceAtLeast(0L)
+                    lastKnownPositionMs = pos
                     val dur = controller.duration.takeIf { it > 0L }
                     _uiState.update { state ->
                         state.copy(

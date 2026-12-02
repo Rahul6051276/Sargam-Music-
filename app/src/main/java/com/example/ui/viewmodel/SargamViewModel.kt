@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val selectedFilter: HomeFilterChip = HomeFilterChip.ALL,
+    val gymTravelCollections: List<MoodCollection> = CuratedCatalog.gymTravelCollections,
     val goldenRetroCollections: List<MoodCollection> = CuratedCatalog.goldenRetroCollections,
     val trendingCollections: List<MoodCollection> = CuratedCatalog.trendingFreshCollections,
     val moodCollections: List<MoodCollection> = CuratedCatalog.moodActivityCollections,
@@ -46,6 +47,13 @@ data class HomeUiState(
     val isLoadingFreshPicks: Boolean = true,
     val errorMessage: String? = null
 ) {
+    val visibleGymTravel: List<MoodCollection>
+        get() = if (selectedFilter == HomeFilterChip.ALL) {
+            gymTravelCollections
+        } else {
+            gymTravelCollections.filter { selectedFilter in it.filters }
+        }
+
     val visibleGoldenRetro: List<MoodCollection>
         get() = if (selectedFilter == HomeFilterChip.ALL) {
             goldenRetroCollections
@@ -189,6 +197,8 @@ class SargamViewModel(
             val targetCollection = CuratedCatalog.freshPickQueryForFilter(activeFilter)
             val sectionTitle = when (activeFilter) {
                 HomeFilterChip.ALL -> "Fresh Picks For You"
+                HomeFilterChip.GYM -> "Today's Gym Workout Mix"
+                HomeFilterChip.TRAVEL -> "Today's Tour & Road Trip Mix"
                 else -> "${activeFilter.label} Picks"
             }
 
@@ -250,8 +260,19 @@ class SargamViewModel(
             _homeState.update { it.copy(artistRadios = updatedArtists) }
         }
 
-        // Prefetch shelf cover art for Golden Retro & Trending shelves
+        // Prefetch shelf cover art for Gym & Travel, Golden Retro & Trending shelves
         viewModelScope.launch {
+            val dayOffset = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+            val gymTravelUpdated = _homeState.value.gymTravelCollections.map { col ->
+                async {
+                    val seeds = col.seedQueries
+                    val todayQuery = seeds[dayOffset % seeds.size]
+                    val thumb = newPipeRepository.fetchThumbnailPreviewForQuery(todayQuery)
+                    if (!thumb.isNullOrBlank()) col.copy(artworkUrl = thumb) else col
+                }
+            }.awaitAll()
+            _homeState.update { it.copy(gymTravelCollections = gymTravelUpdated) }
+
             val retroUpdated = _homeState.value.goldenRetroCollections.map { col ->
                 async {
                     val thumb = newPipeRepository.fetchThumbnailPreviewForQuery(col.seedQueries.first())

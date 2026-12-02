@@ -2,6 +2,127 @@ package com.example.data.model
 
 object CuratedCatalog {
 
+    // 0. Daily Fresh Gym & Tour Travel Collections (6–7 rotating daily seeds each; zero gold/yellow colors)
+    val gymTravelCollections: List<MoodCollection> = listOf(
+        MoodCollection(
+            id = "gym_beast_mode_daily",
+            title = "Gym Beast Mode · Daily",
+            subtitle = "Sidhu Moose Wala, Karan Aujla, Yo Yo Honey Singh, Raftaar, Badshah",
+            badge = "GYM DAILY",
+            searchQuery = "Punjabi Hindi gym workout beast mode songs official audio",
+            gradientStartHex = 0xFF007A5E,
+            gradientEndHex = 0xFF0B1F3A,
+            category = CollectionCategory.GYM_TRAVEL,
+            seedQueries = listOf(
+                "Sidhu Moose Wala Karan Aujla high energy gym workout songs official",
+                "Yo Yo Honey Singh Raftaar Badshah desi hip hop gym songs",
+                "Latest Punjabi gym motivation heavy bass workout songs 2026",
+                "DIVINE KRSNA Seedhe Maut Indian rap gym workout hype songs",
+                "Diljit Dosanjh Shubh gym training power beats official audio",
+                "Hardcore desi gym workout Punjabi Hindi rap songs official",
+                "New gym workout playlist Hindi Punjabi high energy beats 2025 2026"
+            ),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.GYM, HomeFilterChip.PUNJABI, HomeFilterChip.HINDI)
+        ),
+        MoodCollection(
+            id = "gym_cardio_power_anthems",
+            title = "Cardio & Heavy Lift Anthems",
+            subtitle = "Zinda, Sultan, Dangal, Brothers, Kar Har Maidaan Fateh, Chak De",
+            badge = "WORKOUT",
+            searchQuery = "Bollywood motivational gym workout songs Zinda Sultan Dangal",
+            gradientStartHex = 0xFF1D4ED8,
+            gradientEndHex = 0xFF0E172A,
+            category = CollectionCategory.GYM_TRAVEL,
+            seedQueries = listOf(
+                "Zinda Bhaag Milkha Bhaag Sultan Dangal Bollywood gym motivation songs",
+                "Kar Har Maidaan Fateh Apna Time Aayega Sher Aaya Sher workout songs",
+                "Chak De India Brothers Anthem Lakshya Bollywood power workout hits",
+                "Vishal Dadlani Sukhwinder Singh high energy Bollywood gym songs",
+                "Animal Arjan Vailly Vikram Vedha Jawan mass gym workout songs",
+                "Bollywood running cardio high energy motivational songs official",
+                "Best Hindi gym training adrenaline boost movie songs official audio"
+            ),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.GYM, HomeFilterChip.HINDI)
+        ),
+        MoodCollection(
+            id = "gym_bass_phonk_pump",
+            title = "Desi Gym Bass & Pump",
+            subtitle = "Shubh, AP Dhillon, Diljit Dosanjh, Parmish Verma & High-BPM Hits",
+            badge = "HIGH BPM",
+            searchQuery = "Shubh AP Dhillon Parmish Verma gym pump Punjabi bass songs",
+            gradientStartHex = 0xFF0E7490,
+            gradientEndHex = 0xFF131B2E,
+            category = CollectionCategory.GYM_TRAVEL,
+            seedQueries = listOf(
+                "Shubh Cheques Still Rollin Elevated gym bass Punjabi songs official",
+                "AP Dhillon Gurinder Gill Brown Munde Excuses workout pump hits",
+                "Parmish Verma Guru Randhawa Harrdy Sandhu gym cardio Punjabi songs",
+                "Eminem Imagine Dragons Skrillex English gym workout hype songs",
+                "High BPM electronic phonk bass workout training music official",
+                "Punjabi trap bass gym lifting songs Karan Aujla Dhanda Nyoliwala"
+            ),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.GYM, HomeFilterChip.PUNJABI, HomeFilterChip.ENGLISH)
+        ),
+        MoodCollection(
+            id = "travel_highway_long_drive",
+            title = "Highway Long Drive · Daily",
+            subtitle = "Ilahi, Safarnama, Sooraj Dooba Hain, Patakha Guddi, Phir Se Ud Chala",
+            badge = "ROAD TRIP",
+            searchQuery = "Bollywood highway long drive travel songs Ilahi Safarnama",
+            gradientStartHex = 0xFF0F766E,
+            gradientEndHex = 0xFF0B273A,
+            category = CollectionCategory.GYM_TRAVEL,
+            seedQueries = listOf(
+                "Ilahi Safarnama Khwabon Ke Parindey Bollywood road trip songs official",
+                "Sooraj Dooba Hain Patakha Guddi Hairat Hindi highway travel hits",
+                "Phir Se Ud Chala Dil Chahta Hai Yun Hi Chala Chal road trip songs",
+                "Pritam Mohit Chauhan Arijit Singh Bollywood long drive chill songs",
+                "Best Hindi car drive sunset highway feel good songs official audio",
+                "Late evening long drive Hindi Punjabi smooth travel songs 2026",
+                "Zindagi Na Milegi Dobara Tamasha Highway Jab We Met travel songs"
+            ),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.TRAVEL, HomeFilterChip.HINDI)
+        ),
+        MoodCollection(
+            id = "travel_mountain_hill_tour",
+            title = "Mountain & Hill Station Tour",
+            subtitle = "Prateek Kuhad, Anuv Jain, Lucky Ali, Mohit Chauhan, A. R. Rahman",
+            badge = "HILL TOUR",
+            searchQuery = "Hindi mountain hill station acoustic travel songs Lucky Ali",
+            gradientStartHex = 0xFF0369A1,
+            gradientEndHex = 0xFF0F172A,
+            category = CollectionCategory.GYM_TRAVEL,
+            seedQueries = listOf(
+                "Lucky Ali O Sanam Aa Bhi Jaa soulful acoustic travel songs official",
+                "Prateek Kuhad Anuv Jain When Chai Met Toast indie mountain tour songs",
+                "Mohit Chauhan A R Rahman Kabira Masakali Kun Faya Kun scenic travel",
+                "Pahadi hills road trip calm soulful Hindi indie songs official audio",
+                "Vishal Mishra Jubin Nautiyal peaceful monsoon hill station Hindi songs",
+                "Amit Trivedi Sham Love You Zindagi Manmarziyaan travel soundtrack"
+            ),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.TRAVEL, HomeFilterChip.HINDI, HomeFilterChip.GHAZAL_SUFI)
+        ),
+        MoodCollection(
+            id = "travel_friends_roadtrip_party",
+            title = "Friends Road Trip & Bus Tour",
+            subtitle = "Senorita, Matargashti, Badtameez Dil, Gallan Goodiyaan, Subha Hone Na De",
+            badge = "GROUP TOUR",
+            searchQuery = "Friends road trip Hindi Punjabi sing along tour party songs",
+            gradientStartHex = 0xFF4338CA,
+            gradientEndHex = 0xFF131B2E,
+            category = CollectionCategory.GYM_TRAVEL,
+            seedQueries = listOf(
+                "Senorita Matargashti Badtameez Dil friends road trip Bollywood songs",
+                "Gallan Goodiyaan Subha Hone Na De London Thumakda group tour hits",
+                "Dil Dhadakne Do Yeh Jawaani Hai Deewani fun friends trip Hindi songs",
+                "Punjabi car trip sing along hits Diljit Dosanjh Harrdy Sandhu Badshah",
+                "College friends bus tour picnic upbeat Bollywood songs official audio",
+                "90s and 2000s feel good Bollywood travel sing along classics"
+            ),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.TRAVEL, HomeFilterChip.HINDI, HomeFilterChip.PUNJABI)
+        )
+    )
+
     // 1. Golden Era & Old Classics Hub (Strict Original-Version Filter enabled; zero gold/yellow hex colors)
     val goldenRetroCollections: List<MoodCollection> = listOf(
         MoodCollection(
@@ -104,6 +225,7 @@ object CuratedCatalog {
             ),
             filters = setOf(
                 HomeFilterChip.ALL,
+                HomeFilterChip.TRAVEL,
                 HomeFilterChip.HINDI,
                 HomeFilterChip.OLD_CLASSICS,
                 HomeFilterChip.NINETIES_HITS
@@ -229,6 +351,7 @@ object CuratedCatalog {
             ),
             filters = setOf(
                 HomeFilterChip.ALL,
+                HomeFilterChip.TRAVEL,
                 HomeFilterChip.HINDI,
                 HomeFilterChip.PUNJABI,
                 HomeFilterChip.NINETIES_HITS
@@ -246,10 +369,12 @@ object CuratedCatalog {
             seedQueries = listOf(
                 "High energy Punjabi gym workout songs Sidhu Moose Wala Karan Aujla",
                 "Bollywood motivational gym workout songs Bhaag Milkha Sultan",
-                "High energy English workout hip hop pop anthems"
+                "High energy English workout hip hop pop anthems",
+                "Heavy cardio Hindi Punjabi bass workout songs 2026"
             ),
             filters = setOf(
                 HomeFilterChip.ALL,
+                HomeFilterChip.GYM,
                 HomeFilterChip.HINDI,
                 HomeFilterChip.PUNJABI,
                 HomeFilterChip.ENGLISH
@@ -320,7 +445,7 @@ object CuratedCatalog {
     )
 
     val allCollections: List<MoodCollection> =
-        goldenRetroCollections + trendingFreshCollections + moodActivityCollections
+        gymTravelCollections + goldenRetroCollections + trendingFreshCollections + moodActivityCollections
 
     // Backward-compatible alias
     val moodCollections: List<MoodCollection> = allCollections
@@ -480,7 +605,7 @@ object CuratedCatalog {
                 "Pritam Arijit Singh KK Mohit Chauhan blockbuster songs",
                 "Pritam Yeh Jawaani Hai Deewani Ae Dil Hai Mushkil songs"
             ),
-            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.HINDI),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.TRAVEL, HomeFilterChip.HINDI),
             accentStartHex = 0xFF0EA5E9,
             accentEndHex = 0xFF0F4C5C
         ),
@@ -510,7 +635,7 @@ object CuratedCatalog {
                 "Diljit Dosanjh Lover Born To Shine Kinni Kinni official",
                 "Diljit Dosanjh Bollywood and Punjabi party hits"
             ),
-            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.PUNJABI, HomeFilterChip.HINDI),
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.GYM, HomeFilterChip.TRAVEL, HomeFilterChip.PUNJABI, HomeFilterChip.HINDI),
             accentStartHex = 0xFF00E5A0,
             accentEndHex = 0xFF047857
         ),
@@ -561,7 +686,7 @@ object CuratedCatalog {
             year = "2023",
             gradientStartHex = 0xFF1E3A8A,
             gradientEndHex = 0xFF0F172A,
-            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.HINDI, HomeFilterChip.PUNJABI)
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.GYM, HomeFilterChip.HINDI, HomeFilterChip.PUNJABI)
         ),
         MovieAlbum(
             id = "album_aashiqui_2",
@@ -596,7 +721,7 @@ object CuratedCatalog {
             year = "2013",
             gradientStartHex = 0xFF4338CA,
             gradientEndHex = 0xFF0F172A,
-            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.HINDI)
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.TRAVEL, HomeFilterChip.HINDI)
         ),
         MovieAlbum(
             id = "album_rockstar",
@@ -606,7 +731,7 @@ object CuratedCatalog {
             year = "2011",
             gradientStartHex = 0xFF6D28D9,
             gradientEndHex = 0xFF0F172A,
-            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.HINDI, HomeFilterChip.GHAZAL_SUFI)
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.TRAVEL, HomeFilterChip.HINDI, HomeFilterChip.GHAZAL_SUFI)
         ),
         MovieAlbum(
             id = "album_shershaah",
@@ -616,23 +741,25 @@ object CuratedCatalog {
             year = "2021",
             gradientStartHex = 0xFF047857,
             gradientEndHex = 0xFF111827,
-            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.HINDI, HomeFilterChip.PUNJABI)
+            filters = setOf(HomeFilterChip.ALL, HomeFilterChip.GYM, HomeFilterChip.HINDI, HomeFilterChip.PUNJABI)
         )
     )
 
     val quickSearchChips: List<String> = listOf(
+        "Gym Punjabi Beats",
+        "Long Drive Hindi",
         "Kishore Kumar",
         "Arijit Singh",
         "Kabir Singh",
         "90s Kumar Sanu",
         "Jagjit Singh Ghazals",
-        "Dhurandhar",
-        "Diljit Dosanjh",
-        "A. R. Rahman"
+        "Diljit Dosanjh"
     )
 
     fun freshPickQueryForFilter(filter: HomeFilterChip): MoodCollection = when (filter) {
         HomeFilterChip.ALL -> trendingFreshCollections.first()
+        HomeFilterChip.GYM -> gymTravelCollections[0]
+        HomeFilterChip.TRAVEL -> gymTravelCollections[3]
         HomeFilterChip.HINDI -> trendingFreshCollections[2]
         HomeFilterChip.OLD_CLASSICS -> goldenRetroCollections.first()
         HomeFilterChip.NINETIES_HITS -> goldenRetroCollections[1]

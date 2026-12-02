@@ -8,11 +8,15 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.MainActivity
+import com.example.SargamApplication
 import com.example.data.remote.OkHttpDownloader
 
 class SargamPlaybackService : MediaSessionService() {
@@ -24,17 +28,47 @@ class SargamPlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        // Use DefaultHttpDataSource with the exact same User-Agent as NewPipe's OkHttpDownloader
-        // and cross-protocol redirects enabled so googlevideo.com does not return HTTP 403 Forbidden.
+        val app = application as SargamApplication
+
+        // 1. DefaultHttpDataSource with matching NewPipe User-Agent & cross-protocol redirects
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(OkHttpDownloader.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000)
+            .setReadTimeoutMs(15_000)
 
-        // DefaultDataSource wraps httpDataSourceFactory so both remote HTTPS audio streams
-        // and local offline file:// URIs from internal storage play seamlessly.
-        val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
+        // 2. Chunked 1 MB Range DataSource prevents YouTube googlevideo.com mid-song throttling
+        val chunkedYouTubeFactory = YouTubeChunkedDataSource.Factory(
+            upstreamFactory = httpDataSourceFactory,
+            chunkSizeBytes = YouTubeChunkedDataSource.DEFAULT_CHUNK_SIZE_BYTES
+        )
+
+        // 3. Disk SimpleCache layer stores already-fetched chunks so seeks & brief drops never stall
+        val cacheDataSourceFactory = CacheDataSource.Factory()
+            .setCache(app.audioCache)
+            .setUpstreamDataSourceFactory(chunkedYouTubeFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+        // 4. DefaultDataSource handles both cached HTTPS audio streams and local file:// offline tracks
+        val dataSourceFactory = DefaultDataSource.Factory(this, cacheDataSourceFactory)
+
+        // 5. Generous LoadControl buffers 1-2 minutes ahead while starting playback in 2 seconds
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 60_000,
+                /* maxBufferMs = */ 120_000,
+                /* bufferForPlaybackMs = */ 2_000,
+                /* bufferForPlaybackAfterRebufferMs = */ 4_000
+            )
+            .setBackBuffer(
+                /* backBufferDurationMs = */ 30_000,
+                /* retainBackBufferFromKeyframe = */ true
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 5))
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -42,7 +76,8 @@ class SargamPlaybackService : MediaSessionService() {
             .build()
 
         val exoPlayer = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)

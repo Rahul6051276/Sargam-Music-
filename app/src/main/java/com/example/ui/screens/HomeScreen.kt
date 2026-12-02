@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -109,6 +110,7 @@ fun HomeScreen(
     onRefreshHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val visibleGymTravel = homeState.visibleGymTravel
     val visibleGoldenRetro = homeState.visibleGoldenRetro
     val visibleTrending = homeState.visibleTrending
     val visibleMoods = homeState.visibleMoods
@@ -323,6 +325,33 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // 0. Prominent Daily Fresh Gym & Tour Travel Shelf
+        if (visibleGymTravel.isNotEmpty()) {
+            item(key = "section_gym_travel_header") {
+                SectionHeader(
+                    title = "Gym & Tour Travel · Daily Fresh",
+                    subtitle = "New high-energy gym workout & scenic road-trip songs rotated daily",
+                    badgeText = "UPDATED TODAY",
+                    modifier = Modifier.padding(top = 20.dp, bottom = 10.dp)
+                )
+            }
+
+            item(key = "gym_travel_carousel") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.testTag("gym_travel_carousel")
+                ) {
+                    items(visibleGymTravel, key = { it.id }) { collection ->
+                        EditorialCollectionCard(
+                            collection = collection,
+                            onClick = { onMoodClick(collection) }
+                        )
                     }
                 }
             }
@@ -1045,14 +1074,17 @@ private fun MoodVibeCard(
 }
 
 fun moodIconFor(moodId: String): ImageVector = when {
+    moodId.contains("mountain") || moodId.contains("hill") -> Icons.Rounded.Terrain
+    moodId.contains("drive") || moodId.contains("roadtrip") || moodId.contains("travel") || moodId.contains("tour") ->
+        Icons.Rounded.DirectionsCar
+    moodId.contains("workout") || moodId.contains("gym") || moodId.contains("cardio") || moodId.contains("pump") ->
+        Icons.Rounded.FitnessCenter
     moodId.contains("viral") || moodId.contains("new") -> Icons.Rounded.AutoAwesome
     moodId.contains("top_50") || moodId.contains("punjabi") -> Icons.Rounded.LocalFireDepartment
     moodId.contains("english") -> Icons.Rounded.Public
     moodId.contains("romantic") || moodId.contains("love") -> Icons.Rounded.Favorite
     moodId.contains("lofi") || moodId.contains("sad") || moodId.contains("heartbreak") || moodId.contains("melancholy") ->
         Icons.Rounded.Nightlight
-    moodId.contains("drive") || moodId.contains("roadtrip") -> Icons.Rounded.DirectionsCar
-    moodId.contains("workout") || moodId.contains("gym") -> Icons.Rounded.FitnessCenter
     moodId.contains("party") -> Icons.Rounded.Celebration
     moodId.contains("ghazal") || moodId.contains("sufi") -> Icons.Rounded.LibraryMusic
     moodId.contains("retro") || moodId.contains("70s") || moodId.contains("90s") -> Icons.Rounded.Album

@@ -1,6 +1,11 @@
 package com.example
 
 import android.app.Application
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import com.example.data.download.BatchDownloadManager
 import com.example.data.local.SargamDatabase
 import com.example.data.remote.NewPipeRepository
@@ -15,6 +20,7 @@ import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 class SargamApplication : Application() {
@@ -32,8 +38,13 @@ class SargamApplication : Application() {
     lateinit var playbackController: PlaybackController
         private set
 
+    @UnstableApi
+    lateinit var audioCache: SimpleCache
+        private set
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
 
@@ -44,6 +55,16 @@ class SargamApplication : Application() {
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
+
+        // 128 MB disk LRU cache shared safely across the app process to prevent mid-track rebuffering
+        val cacheDir = File(cacheDir, "sargam_audio_cache").apply {
+            if (!exists()) mkdirs()
+        }
+        audioCache = SimpleCache(
+            cacheDir,
+            LeastRecentlyUsedCacheEvictor(128L * 1024L * 1024L),
+            StandaloneDatabaseProvider(this)
+        )
 
         // Initialize NewPipeExtractor with Indian content localization for rich Bollywood/Hindi catalog
         NewPipe.init(

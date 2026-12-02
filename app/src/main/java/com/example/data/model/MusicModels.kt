@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 
 enum class HomeFilterChip(val label: String) {
     ALL("All"),
+    GYM("Gym"),
+    TRAVEL("Travel"),
     HINDI("Hindi"),
     OLD_CLASSICS("Old Classics"),
     NINETIES_HITS("90s Hits"),
@@ -13,6 +15,7 @@ enum class HomeFilterChip(val label: String) {
 }
 
 enum class CollectionCategory {
+    GYM_TRAVEL,
     GOLDEN_RETRO,
     TRENDING_FRESH,
     MOOD_ACTIVITY
